@@ -405,11 +405,12 @@
     function parseDSCText(text, fileName) {
       const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
       let delim = ',';
-      const mid = lines.slice(Math.floor(lines.length * 0.3), Math.floor(lines.length * 0.3) + 10);
+      const mid = lines.slice(Math.floor(lines.length * 0.3), Math.floor(lines.length * 0.3) + 12);
       const cnt = ch => mid.reduce((a, l) => a + (l.split(ch).length - 1), 0);
-      if (cnt('\t') > cnt(',') && cnt('\t') >= cnt(';')) delim = '\t';
-      else if (cnt(';') > cnt(',')) delim = ';';
-      else if (cnt(',') === 0) delim = /\s+/;
+      if (cnt('\t') >= mid.length * 0.5) delim = '\t';
+      else if (cnt(';') >= mid.length * 0.5) delim = ';';
+      else if (cnt(',') >= mid.length * 0.5) delim = ',';
+      else delim = /\s+/;
       const split = l => (delim instanceof RegExp ? l.split(delim) : l.split(delim)).map(x => x.trim());
 
       let start = -1;
