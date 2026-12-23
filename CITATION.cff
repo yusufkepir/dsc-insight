@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "DSC-Insight: Open-Source Browser Differential Scanning Calorimetry & Crystallinity Analyzer"
+message: "If you use DSC-Insight in teaching, lab reports, or research, please cite it as below."
+type: software
+authors:
+  - family-names: "Kepir"
+    given-names: "Yusuf"
+version: 1.0.0
+date-released: 2026-12-23
+license: MIT
+keywords:
+  - differential-scanning-calorimetry
+  - dsc
+  - crystallinity
+  - polymer-blends
+  - glass-transition
+  - thermal-analysis
+  - materials-science
+abstract: >-
+  A zero-dependency browser application for parsing, plotting, integrating
+  enthalpies (dHm, dHcc), calculating percent crystallinity (Xc), and generating
+  student-friendly scientific interpretations of DSC thermograms.

@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DSC-Insight — Open-Source Differential Scanning Calorimetry &amp; Crystallinity Analyzer</title>
+  <style>
+    :root {
+      --bg: #080d1a;
+      --panel: #10182b;
+      --panel-2: #0b1222;
+      --border: #233256;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --good: #34d399;
+      --warn: #facc15;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #111c38 0%, var(--bg) 68%);
+      color: var(--text); min-height: 100vh; padding: 16px;
+    }
+
+    .container { max-width: 1360px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+    header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 13px 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo-badge {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #f97316, #ec4899);
+      display: grid; place-items: center; font-weight: 900; font-size: 0.9rem; color: #fff;
+    }
+    .brand h1 { font-size: 1.12rem; font-weight: 800; }
+    .brand p { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+    .hdr-actions { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+
+    button {
+      background: #182342; color: var(--text); border: 1px solid #324578;
+      border-radius: 9px; padding: 7px 12px; font-size: 0.79rem; font-weight: 700;
+      cursor: pointer; transition: all 0.16s ease;
+    }
+    button:hover { background: #243462; border-color: #60a5fa; }
+    button.active { background: #4f46e5; border-color: #818cf8; color: #fff; }
+    button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.primary:hover { background: #0369a1; }
+    button.lang-btn { background: #0f2942; border-color: #38bdf8; color: #7dd3fc; }
+
+    .workspace { display: grid; grid-template-columns: 335px 1fr; gap: 14px; align-items: start; }
+    .sidebar { display: flex; flex-direction: column; gap: 12px; }
+    .main-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+    .card h2 {
+      font-size: 0.8rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.05em; color: #93c5fd; margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .dropzone {
+      border: 2px dashed #334a82; border-radius: 12px; padding: 16px 12px;
+      text-align: center; background: var(--panel-2); cursor: pointer;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: #38bdf8; background: rgba(56,189,248,0.08); }
+    .dropzone strong { display: block; font-size: 0.84rem; color: #e0f2fe; margin-bottom: 4px; }
+    .dropzone span { font-size: 0.74rem; color: var(--muted); display: block; }
+    #fileInput { display: none; }
+
+    .demo-row { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 9px; }
+
+    .sample-list { display: flex; flex-direction: column; gap: 6px; }
+    .sample-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: var(--panel-2); border: 1px solid #223154; border-radius: 9px;
+      padding: 7px 10px; font-size: 0.77rem;
+    }
+    .sample-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .sample-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+    .mini-btn { padding: 3px 7px; font-size: 0.68rem; border-radius: 6px; }
+
+    .field-row { margin-bottom: 9px; }
+    .field-row:last-child { margin-bottom: 0; }
+    .field-row label { display: flex; justify-content: space-between; font-size: 0.75rem; color: #cbd5e1; margin-bottom: 4px; }
+    .field-row select, .field-row input[type="number"] {
+      width: 100%; background: #0c1427; color: #fff; border: 1px solid #324578;
+      border-radius: 7px; padding: 6px 8px; font-size: 0.77rem;
+    }
+    .field-row input[type="range"] { width: 100%; accent-color: #38bdf8; }
+
+    .conv-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 9px; }
+    .conv-btn { padding: 7px 6px; font-size: 0.75rem; text-align: center; }
+
+    .check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .check-pill {
+      display: flex; align-items: center; gap: 6px; font-size: 0.75rem;
+      background: var(--panel-2); border: 1px solid #233359; border-radius: 8px;
+      padding: 6px 8px; cursor: pointer;
+    }
+    .check-pill input { accent-color: #38bdf8; }
+
+    .canvas-wrap { border-radius: 11px; overflow: hidden; border: 1px solid #223257; background: #060b16; }
+    canvas#dscCanvas { width: 100%; height: 430px; display: block; cursor: crosshair; }
+
+    .hover-readout {
+      margin-top: 8px; padding: 7px 11px; border-radius: 8px;
+      background: var(--panel-2); border: 1px solid #1e2d50;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.76rem; color: #cbd5e1; display: flex; flex-wrap: wrap; gap: 14px;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    th, td { padding: 8px 9px; text-align: left; border-bottom: 1px solid #1d2a49; white-space: nowrap; }
+    th { color: #93c5fd; font-size: 0.73rem; font-weight: 800; background: #0c1324; }
+    td { color: #e2e8f0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    td:first-child { font-family: inherit; font-weight: 700; }
+
+    .insights-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .insight-box {
+      background: var(--panel-2); border: 1px solid #223257; border-left: 3px solid var(--accent);
+      border-radius: 10px; padding: 10px 12px;
+    }
+    .insight-box.good { border-left-color: var(--good); }
+    .insight-box.warn { border-left-color: var(--warn); }
+    .insight-box h4 { font-size: 0.81rem; color: #fff; margin-bottom: 4px; }
+    .insight-box p { font-size: 0.77rem; line-height: 1.5; color: #cbd5e1; }
+
+    .draft-box { margin-top: 10px; background: #070c18; border: 1px dashed #38bdf8; border-radius: 10px; padding: 11px 13px; }
+    .draft-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .draft-head strong { font-size: 0.79rem; color: #7dd3fc; }
+    .draft-text { font-size: 0.8rem; line-height: 1.58; color: #e2e8f0; }
+
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+      .insights-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo-badge">DSC</div>
+        <div>
+          <h1 id="uiTitle">DSC-Insight — Differential Scanning Calorimetry &amp; Crystallinity Analyzer</h1>
+          <p id="uiSub">100% Client-Side Browser Tool • Upload CSV/TXT → Auto Tg, Tcc, Tm, ΔHm, % Crystallinity (Xc) &amp; Student Interpreter</p>
+        </div>
+      </div>
+      <div class="hdr-actions">
+        <button id="themeBtn">☀️ Paper White PNG: OFF</button>
+        <button id="exportPngBtn" class="primary">📷 Export PNG</button>
+        <button id="exportCsvBtn">📊 Export Summary CSV</button>
+        <button id="langBtn" class="lang-btn">TR / EN</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- LEFT SIDEBAR -->
+      <div class="sidebar">
+        <div class="card">
+          <h2 id="uiUploadHdr">1. Load DSC Data (.csv / .txt)</h2>
+          <div class="dropzone" id="dropzone">
+            <strong id="uiDropMain">Drop DSC CSV / TXT files here</strong>
+            <span id="uiDropSub">or click to browse • Supports TA, Netzsch, Mettler &amp; European decimals (12,34)</span>
+            <input type="file" id="fileInput" accept=".csv,.txt,.tsv,.dat" multiple />
+          </div>
+          <div class="demo-row">
+            <button id="demoBlendBtn" class="primary">🧪 Load PP/PA6 Blend Demo (2 Curves)</button>
+            <button id="demoPlaBtn">🌱 Load PLA Demo (Tg + Tcc + Tm)</button>
+            <button id="clearAllBtn">🗑️ Clear All Curves</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span id="uiSamplesHdr">2. Loaded Thermograms</span> <span id="sampleCount" style="color:#7dd3fc;">0</span></h2>
+          <div class="sample-list" id="sampleList"></div>
+        </div>
+
+        <div class="card">
+          <h2 id="uiSettingsHdr">3. Convention &amp; Crystallinity (Xc)</h2>
+
+          <div class="field-row">
+            <label id="lblConv">Heat Flow Direction Convention</label>
+            <div class="conv-switch">
+              <button class="conv-btn active" id="btnEndoDown">Endo ↓ / Exo ↑</button>
+              <button class="conv-btn" id="btnEndoUp">Endo ↑ / Exo ↓</button>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <label><span id="lblPoly">Reference Polymer (ΔHm°)</span><strong id="dhm0Show">207.1 J/g</strong></label>
+            <select id="polymerSelect">
+              <option value="207.1">Polypropylene (PP) — 207.1 J/g</option>
+              <option value="230.0">Polyamide 6 (PA6) — 230.0 J/g</option>
+              <option value="93.6">Polylactic Acid (PLA) — 93.6 J/g</option>
+              <option value="293.0">Polyethylene (HDPE/LDPE) — 293.0 J/g</option>
+              <option value="140.1">PET — 140.1 J/g</option>
+              <option value="130.0">PEEK — 130.0 J/g</option>
+              <option value="140.0">PBT — 140.0 J/g</option>
+            </select>
+          </div>
+
+          <div class="field-row">
+            <label><span id="lblRate">Heating Rate (β, °C/min)</span><strong id="rateVal">10 °C/min</strong></label>
+            <input type="range" id="rateSlider" min="2" max="40" step="1" value="10" />
+          </div>
+
+          <div class="field-row">
+            <label><span id="lblWp">Polymer Weight Fraction (w_p)</span><strong id="wpVal">1.00</strong></label>
+            <input type="range" id="wpSlider" min="0.20" max="1.00" step="0.05" value="1.00" />
+          </div>
+
+          <div class="check-grid">
+            <label class="check-pill"><input type="checkbox" id="chkShade" checked /> <span id="lblShade">Shade ΔH Area</span></label>
+            <label class="check-pill"><input type="checkbox" id="chkMarkers" checked /> <span id="lblMark">Peak Markers</span></label>
+          </div>
+
+          <div class="field-row">
+            <label><span id="lblSmooth">Smoothing</span><strong id="smoothVal">Off (0)</strong></label>
+            <input type="range" id="smoothSlider" min="0" max="4" step="1" value="0" />
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT MAIN WORKSPACE -->
+      <div class="main-col">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <h2 style="margin:0;" id="uiPlotHdr">DSC Thermogram — Heat Flow (W/g) vs. Temperature (°C)</h2>
+            <span style="font-size:0.74rem;color:var(--muted);" id="uiPlotTip">Shaded areas represent ΔHm (melting) &amp; ΔHcc (cold crystallization)</span>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="dscCanvas"></canvas>
+          </div>
+          <div class="hover-readout" id="hoverReadout">
+            Move cursor over the thermogram to inspect exact Temperature (°C) and Heat Flow (W/g).
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 id="uiTableHdr">Extracted Thermal Transitions &amp; Crystallinity (ISO 11357 / ASTM D3418)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th id="thSample">Sample</th>
+                  <th>Tg (°C)</th>
+                  <th>Tcc (°C)</th>
+                  <th>ΔHcc (J/g)</th>
+                  <th>Tm1 (°C)</th>
+                  <th>Tm2 (°C)</th>
+                  <th>Total ΔHm (J/g)</th>
+                  <th>Crystallinity Xc (%)</th>
+                </tr>
+              </thead>
+              <tbody id="metricsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span id="uiInterpHdr">🎓 First-Time Student Interpretation &amp; Lab Report Assistant</span>
+            <span style="font-size:0.68rem;color:#34d399;">AUTO-ANALYZED</span>
+          </h2>
+          <div class="insights-grid" id="insightsGrid"></div>
+          <div class="draft-box">
+            <div class="draft-head">
+              <strong id="uiDraftTitle">📝 Ready-to-Use Lab Report / Paper Summary Paragraph</strong>
+              <button id="copyDraftBtn" class="mini-btn primary">📋 Copy Text</button>
+            </div>
+            <div class="draft-text" id="draftText"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. BILINGUAL DICTIONARY (DEFAULT: ENGLISH, INSTANT TR/EN)
+    // =========================================================================
+    let lang = 'en';
+    const COLORS = ['#38bdf8', '#f472b6', '#34d399', '#facc15', '#c084fc', '#fb923c'];
+
+    const I18N = {
+      en: {
+        title: 'DSC-Insight — Differential Scanning Calorimetry & Crystallinity Analyzer',
+        sub: '100% Client-Side Browser Tool • Upload CSV/TXT → Auto Tg, Tcc, Tm, ΔHm, % Crystallinity (Xc) & Student Interpreter',
+        paperOn: '☀️ Paper White PNG: ON', paperOff: '☀️ Paper White PNG: OFF',
+        expPng: '📷 Export PNG', expCsv: '📊 Export Summary CSV', langBtn: 'TR / EN',
+        uploadHdr: '1. Load DSC Data (.csv / .txt)',
+        dropMain: 'Drop DSC CSV / TXT files here',
+        dropSub: 'or click to browse • Supports TA, Netzsch, Mettler & European decimals (12,34)',
+        demoBlend: '🧪 Load PP/PA6 Blend Demo (2 Curves)', demoPla: '🌱 Load PLA Demo (Tg + Tcc + Tm)', clearAll: '🗑️ Clear All Curves',
+        samplesHdr: '2. Loaded Thermograms', settingsHdr: '3. Convention & Crystallinity (Xc)',
+        lblConv: 'Heat Flow Direction Convention', lblPoly: 'Reference Polymer (ΔHm°)',
+        lblRate: 'Heating Rate (β, °C/min)', lblWp: 'Polymer Weight Fraction (w_p)',
+        lblShade: 'Shade ΔH Area', lblMark: 'Peak Markers', lblSmooth: 'Smoothing',
+        plotHdr: 'DSC Thermogram — Heat Flow (W/g) vs. Temperature (°C)',
+        plotTip: 'Shaded areas represent ΔHm (melting) & ΔHcc (cold crystallization)',
+        tableHdr: 'Extracted Thermal Transitions & Crystallinity (ISO 11357 / ASTM D3418)',
+        thSample: 'Sample', interpHdr: '🎓 First-Time Student Interpretation & Lab Report Assistant',
+        draftTitle: '📝 Ready-to-Use Lab Report / Paper Summary Paragraph',
+        copyBtn: '📋 Copy Text', copied: '✓ Copied!',
+        hoverInit: 'Move cursor over the thermogram to inspect exact Temperature (°C) and Heat Flow (W/g).',
+        noData: 'Upload a DSC file or click a Demo button on the left to begin.'
+      },
+      tr: {
+        title: 'DSC-Insight — Diferansiyel Taramalı Kalorimetri & Kristallik Analizörü',
+        sub: '%100 Tarayıcı İçi • CSV/TXT Yükle → Otomatik Tg, Tcc, Tm, ΔHm, % Kristallik (Xc) ve Öğrenci Yorum Rehberi',
+        paperOn: '☀️ Beyaz Makale PNG: AÇIK', paperOff: '☀️ Beyaz Makale PNG: KAPALI',
+        expPng: '📷 PNG Kaydet', expCsv: '📊 Özet CSV İndir', langBtn: 'EN / TR',
+        uploadHdr: '1. DSC Verisi Yükle (.csv / .txt)',
+        dropMain: 'DSC CSV / TXT dosyalarını buraya sürükleyin',
+        dropSub: 'veya tıklayıp seçin • TA, Netzsch, Mettler ve Türkçe ondalık (12,34) destekler',
+        demoBlend: '🧪 PP/PA6 Harman Demosu Yükle (2 Eğri)', demoPla: '🌱 PLA Demosu Yükle (Tg + Tcc + Tm)', clearAll: '🗑️ Tüm Eğrileri Temizle',
+        samplesHdr: '2. Yüklü Termogramlar', settingsHdr: '3. Yön & Kristallik (Xc) Ayarları',
+        lblConv: 'Isı Akışı Yön Konvansiyonu', lblPoly: 'Referans Polimer (ΔHm°)',
+        lblRate: 'Isıtma Hızı (β, °C/dk)', lblWp: 'Polimer Ağırlık Kesri (w_p)',
+        lblShade: 'ΔH Alanını Boya', lblMark: 'Pik İşaretçileri', lblSmooth: 'Yumuşatma',
+        plotHdr: 'DSC Termogramı — Sıcaklığa Karşı Isı Akışı (W/g)',
+        plotTip: 'Boyalı alanlar ΔHm (erime) ve ΔHcc (soğuk kristallenme) entalpisini gösterir',
+        tableHdr: 'Hesaplanan Termal Geçişler & Kristallik (ISO 11357 / ASTM D3418)',
+        thSample: 'Numune', interpHdr: '🎓 İlk Kez Yapanlar İçin Öğrenci Yorum & Rapor Asistanı',
+        draftTitle: '📝 Deney Raporu / Makale İçin Hazır Özet Paragrafı',
+        copyBtn: '📋 Metni Kopyala', copied: '✓ Kopyalandı!',
+        hoverInit: 'Tam Sıcaklık (°C) ve Isı Akışı (W/g) okumak için grafik üzerinde gezinin.',
+        noData: 'Başlamak için bir DSC dosyası yükleyin veya soldan bir Demo seçin.'
+      }
+    };
+
+    // =========================================================================
+    // 2. STATE & BUILT-IN REALISTIC DSC DEMOS
+    // =========================================================================
+    let samples = []; // { id, name, color, rawPoints:[{T, hf}], points, stats }
+    let endoDown = true; // true = melting peaks go DOWN (TA Instruments standard)
+    let paperWhite = false;
+    let dhm0 = 207.1;
+    let heatingRate = 10; // C/min -> J/g = integral(W/g dT) * (60 / beta)
+    let wp = 1.0;
+    let smoothWin = 0;
+
+    function genBlendDemo(name, color, ppTm, ppH, paTm, paH) {
+      const pts = [];
+      for (let i = 0; i <= 130; i++) {
+        const T = 20 + i * 2;
+        let hf = -0.05 - 0.0004 * T - 0.08 / (1 + Math.exp(-(T - 54) / 3.5));
+        hf -= ppH * Math.exp(-Math.pow((T - ppTm) / 6.5, 2));
+        hf -= paH * Math.exp(-Math.pow((T - paTm) / 7.2, 2));
+        pts.push({ T, hf });
+      }
+      return { id: 'd_' + Math.random().toString(36).slice(2, 8), name, color, rawPoints: pts };
+    }
+
+    function genPlaDemo() {
+      const pts = [];
+      for (let i = 0; i <= 95; i++) {
+        const T = 20 + i * 2;
+        let hf = -0.04 - 0.0003 * T - 0.16 / (1 + Math.exp(-(T - 60) / 2.2));
+        hf += 0.62 * Math.exp(-Math.pow((T - 108) / 8.5, 2));
+        hf -= 1.18 * Math.exp(-Math.pow((T - 168) / 6.0, 2));
+        pts.push({ T, hf });
+      }
+      return { id: 'pla_' + Math.random().toString(36).slice(2, 8), name: 'Quenched PLA (Tg + Tcc + Tm)', color: COLORS[2], rawPoints: pts };
+    }
+
+    function loadBlendDemo() {
+      endoDown = true;
+      document.getElementById('polymerSelect').value = '207.1';
+      dhm0 = 207.1;
+      samples = [
+        genBlendDemo('Neat PP/PA6 Blend', COLORS[0], 164.0, 1.35, 221.5, 0.72),
+        genBlendDemo('Compatibilized PP/PA6 + PP-g-MA', COLORS[1], 166.0, 1.52, 219.0, 0.64)
+      ];
+      recomputeAndRender();
+    }
+
+    function loadPlaDemo() {
+      endoDown = true;
+      document.getElementById('polymerSelect').value = '93.6';
+      dhm0 = 93.6;
+      samples = [genPlaDemo()];
+      recomputeAndRender();
+    }
+
+    // =========================================================================
+    // 3. UNIVERSAL SMART DSC CSV / TXT PARSER
+    // =========================================================================
+    function parseNum(tok) {
+      if (tok == null) return NaN;
+      let s = String(tok).trim().replace(/^"|"$/g, '');
+      if (!s) return NaN;
+      if (s.includes(',') && !s.includes('.')) s = s.replace(',', '.');
+      return Number(s);
+    }
+
+    function parseDSCText(text, fileName) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+      let delim = ',';
+      const mid = lines.slice(Math.floor(lines.length * 0.3), Math.floor(lines.length * 0.3) + 10);
+      const cnt = ch => mid.reduce((a, l) => a + (l.split(ch).length - 1), 0);
+      if (cnt('\t') > cnt(',') && cnt('\t') >= cnt(';')) delim = '\t';
+      else if (cnt(';') > cnt(',')) delim = ';';
+      else if (cnt(',') === 0) delim = /\s+/;
+      const split = l => (delim instanceof RegExp ? l.split(delim) : l.split(delim)).map(x => x.trim());
+
+      let start = -1;
+      for (let i = 0; i < lines.length - 1; i++) {
+        const c1 = split(lines[i]).filter(x => !isNaN(parseNum(x)));
+        const c2 = split(lines[i + 1]).filter(x => !isNaN(parseNum(x)));
+        if (c1.length >= 2 && c2.length >= 2) { start = i; break; }
+      }
+      if (start === -1) return null;
+
+      const hdr = start > 0 ? split(lines[start - 1]) : [];
+      let iT = 0, iHF = 1;
+      hdr.forEach((h, idx) => {
+        const low = h.toLowerCase();
+        if (low.includes('temp') || low.includes('°c')) iT = idx;
+        else if (low.includes('heat') || low.includes('flow') || low.includes('mw') || low.includes('w/g') || low.includes('dsc')) iHF = idx;
+      });
+
+      const pts = [];
+      for (let i = start; i < lines.length; i++) {
+        const row = split(lines[i]);
+        const T = parseNum(row[iT]), hf = parseNum(row[iHF]);
+        if (!isNaN(T) && !isNaN(hf)) pts.push({ T, hf });
+      }
+      pts.sort((a, b) => a.T - b.T);
+      return pts.length >= 10 ? { name: fileName, pts } : null;
+    }
+
+    // =========================================================================
+    // 4. SCIENTIFIC DSC ENGINE (Tg, Tcc, Tm1/Tm2, Linear Baseline ΔH & Xc%)
+    // =========================================================================
+    function smoothPts(pts, win) {
+      if (win <= 0 || pts.length < 5) return pts;
+      return pts.map((p, i) => {
+        let sum = 0, n = 0;
+        for (let k = Math.max(0, i - win); k <= Math.min(pts.length - 1, i + win); k++) { sum += pts[k].hf; n++; }
+        return { T: p.T, hf: sum / n };
+      });
+    }
+
+    function analyzeDSC(pts) {
+      if (!pts.length) return null;
+      const n = pts.length;
+      // Normalize sign internally so ENDOTHERMIC (melting) is ALWAYS POSITIVE in `endoArr`
+      const sign = endoDown ? -1 : 1;
+      const endo = pts.map(p => p.hf * sign);
+
+      // Estimate smooth linear baseline from first & last 8% of curve
+      const bL = endo.slice(0, Math.max(2, Math.floor(n * 0.08))).reduce((a, b) => a + b, 0) / Math.max(2, Math.floor(n * 0.08));
+      const bR = endo.slice(Math.floor(n * 0.92)).reduce((a, b) => a + b, 0) / Math.max(1, n - Math.floor(n * 0.92));
+      const T0 = pts[0].T, T1 = pts[n - 1].T;
+      const baseAt = T => bL + ((T - T0) / Math.max(1e-6, T1 - T0)) * (bR - bL);
+
+      const dev = pts.map((p, i) => endo[i] - baseAt(p.T));
+      const maxEndo = Math.max(...dev);
+      const minEndo = Math.min(...dev); // negative dev = EXOTHERMIC (cold crystallization!)
+
+      // Find endothermic melting peaks (local maxima above 20% of maxEndo, separated by >= 20 C)
+      const meltPeaks = [];
+      for (let i = 2; i < n - 2; i++) {
+        if (dev[i] > Math.max(0.18, maxEndo * 0.22) && dev[i] >= dev[i - 1] && dev[i] >= dev[i + 1] && dev[i] >= dev[i - 2] && dev[i] >= dev[i + 2]) {
+          if (!meltPeaks.length || Math.abs(pts[i].T - meltPeaks[meltPeaks.length - 1].T) > 20) {
+            meltPeaks.push({ idx: i, T: pts[i].T, val: dev[i] });
+          } else if (dev[i] > meltPeaks[meltPeaks.length - 1].val) {
+            meltPeaks[meltPeaks.length - 1] = { idx: i, T: pts[i].T, val: dev[i] };
+          }
+        }
+      }
+
+      // Integrate each melting peak over its local baseline window (W/g * dT * 60 / beta = J/g)
+      const secPerC = 60 / heatingRate;
+      let totalDHm = 0;
+      const meltRegions = [];
+      meltPeaks.forEach(pk => {
+        let l = pk.idx, r = pk.idx;
+        while (l > 0 && dev[l] > pk.val * 0.06) l--;
+        while (r < n - 1 && dev[r] > pk.val * 0.06) r++;
+        let area = 0;
+        const yL = endo[l], yR = endo[r], TL = pts[l].T, TR = pts[r].T;
+        for (let i = l; i < r; i++) {
+          const b1 = yL + ((pts[i].T - TL) / Math.max(1e-6, TR - TL)) * (yR - yL);
+          const b2 = yL + ((pts[i + 1].T - TL) / Math.max(1e-6, TR - TL)) * (yR - yL);
+          const h1 = Math.max(0, endo[i] - b1), h2 = Math.max(0, endo[i + 1] - b2);
+          area += 0.5 * (h1 + h2) * (pts[i + 1].T - pts[i].T);
+        }
+        const dH = area * secPerC;
+        totalDHm += dH;
+        meltRegions.push({ l, r, T: pk.T, dH });
+      });
+
+      // Cold crystallization exothermic peak (negative dev before first melting peak)
+      let Tcc = null, dHcc = 0, ccRegion = null;
+      const firstMeltT = meltPeaks.length ? meltPeaks[0].T : T1;
+      if (minEndo < -0.18) {
+        let ccIdx = -1, bestNeg = 0;
+        for (let i = 2; i < n - 2; i++) {
+          if (pts[i].T < firstMeltT - 15 && dev[i] < bestNeg) { bestNeg = dev[i]; ccIdx = i; }
+        }
+        if (ccIdx !== -1 && bestNeg < -0.22) {
+          Tcc = pts[ccIdx].T;
+          let l = ccIdx, r = ccIdx;
+          while (l > 0 && dev[l] < bestNeg * 0.08) l--;
+          while (r < n - 1 && dev[r] < bestNeg * 0.08) r++;
+          let area = 0;
+          const yL = endo[l], yR = endo[r], TL = pts[l].T, TR = pts[r].T;
+          for (let i = l; i < r; i++) {
+            const b1 = yL + ((pts[i].T - TL) / Math.max(1e-6, TR - TL)) * (yR - yL);
+            const b2 = yL + ((pts[i + 1].T - TL) / Math.max(1e-6, TR - TL)) * (yR - yL);
+            const h1 = Math.max(0, b1 - endo[i]), h2 = Math.max(0, b2 - endo[i + 1]);
+            area += 0.5 * (h1 + h2) * (pts[i + 1].T - pts[i].T);
+          }
+          dHcc = area * secPerC;
+          ccRegion = { l, r, T: Tcc, dH: dHcc };
+        }
+      }
+
+      // Tg step detection (maximum positive derivative of endo signal in low-T region before Tcc/Tm)
+      let Tg = null;
+      const upperTgT = Tcc ? Tcc - 18 : firstMeltT - 35;
+      let maxSlope = 0, tgIdx = -1;
+      for (let i = 3; i < n - 3; i++) {
+        if (pts[i].T > upperTgT || pts[i].T < T0 + 8) continue;
+        const slope = (endo[i + 2] - endo[i - 2]) / Math.max(1e-6, pts[i + 2].T - pts[i - 2].T);
+        if (slope > maxSlope && Math.abs(dev[i]) < 0.35) { maxSlope = slope; tgIdx = i; }
+      }
+      if (tgIdx !== -1 && maxSlope > 0.008) Tg = pts[tgIdx].T;
+
+      const Xc = Math.max(0, Math.min(100, ((totalDHm - dHcc) / (wp * dhm0)) * 100));
+
+      return {
+        Tg, Tcc, dHcc, ccRegion,
+        Tm1: meltPeaks[0]?.T ?? null,
+        Tm2: meltPeaks[1]?.T ?? null,
+        totalDHm, meltRegions, Xc
+      };
+    }
+
+    function recomputeAndRender() {
+      samples.forEach(s => {
+        s.points = smoothPts(s.rawPoints, smoothWin);
+        s.stats = analyzeDSC(s.points);
+      });
+      renderSampleList();
+      renderMetricsTable();
+      renderStudentInsights();
+      drawPlot(null);
+    }
+
+    // =========================================================================
+    // 5. HIGH-DPI DSC THERMOGRAM PLOTTER (SHADED ΔH + ENDO/EXO ARROW!)
+    // =========================================================================
+    const canvas = document.getElementById('dscCanvas');
+    const ctx = canvas.getContext('2d');
+    let plotMeta = null;
+
+    function drawPlot(hoverX) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const W = rect.width || 800, H = rect.height || 430;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const bg = paperWhite ? '#ffffff' : '#060b16';
+      const gridC = paperWhite ? '#e2e8f0' : '#16223d';
+      const axisC = paperWhite ? '#1e293b' : '#475569';
+      const textC = paperWhite ? '#0f172a' : '#cbd5e1';
+
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+      if (!samples.length) {
+        ctx.fillStyle = textC; ctx.font = '600 14px -apple-system, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(I18N[lang].noData, W / 2, H / 2);
+        return;
+      }
+
+      const showShade = document.getElementById('chkShade').checked;
+      const showMarkers = document.getElementById('chkMarkers').checked;
+      const pad = { l: 74, r: 28, t: 36, b: 48 };
+      const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+      let minT = Infinity, maxT = -Infinity, minY = Infinity, maxY = -Infinity;
+      samples.forEach(s => s.points.forEach(p => {
+        if (p.T < minT) minT = p.T; if (p.T > maxT) maxT = p.T;
+        if (p.hf < minY) minY = p.hf; if (p.hf > maxY) maxY = p.hf;
+      }));
+      const yPad = Math.max(0.15, (maxY - minY) * 0.14);
+      minY -= yPad; maxY += yPad;
+
+      const xOf = T => pad.l + ((T - minT) / Math.max(1e-6, maxT - minT)) * pw;
+      const yOf = hf => pad.t + (1 - (hf - minY) / Math.max(1e-6, maxY - minY)) * ph;
+      plotMeta = { pad, pw, ph, minT, maxT };
+
+      // Grid
+      ctx.strokeStyle = gridC; ctx.lineWidth = 1;
+      for (let i = 0; i <= 6; i++) {
+        const gx = pad.l + (i / 6) * pw;
+        ctx.beginPath(); ctx.moveTo(gx, pad.t); ctx.lineTo(gx, pad.t + ph); ctx.stroke();
+        ctx.fillStyle = textC; ctx.font = '11px ui-monospace, monospace'; ctx.textAlign = 'center';
+        ctx.fillText((minT + (i / 6) * (maxT - minT)).toFixed(0), gx, pad.t + ph + 18);
+      }
+      for (let i = 0; i <= 5; i++) {
+        const gy = pad.t + (i / 5) * ph;
+        ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(pad.l + pw, gy); ctx.stroke();
+        ctx.fillStyle = textC; ctx.textAlign = 'right';
+        ctx.fillText((maxY - (i / 5) * (maxY - minY)).toFixed(2), pad.l - 8, gy + 4);
+      }
+
+      ctx.strokeStyle = axisC; ctx.lineWidth = 1.5;
+      ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+      // Axis labels + clear Endo/Exo convention badge
+      ctx.fillStyle = textC; ctx.font = '700 12px -apple-system, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Temperature (°C)', pad.l + pw / 2, H - 10);
+
+      ctx.save(); ctx.translate(18, pad.t + ph / 2); ctx.rotate(-Math.PI / 2);
+      ctx.fillText(endoDown ? 'Heat Flow (W/g)   [ Endo ↓ | Exo ↑ ]' : 'Heat Flow (W/g)   [ Exo ↓ | Endo ↑ ]', 0, 0);
+      ctx.restore();
+
+      // Curves & Shaded Enthalpy Regions
+      samples.forEach(s => {
+        const pts = s.points, st = s.stats;
+        if (showShade && st) {
+          // Melting regions
+          st.meltRegions.forEach(reg => {
+            ctx.fillStyle = s.color + '2e';
+            ctx.beginPath();
+            ctx.moveTo(xOf(pts[reg.l].T), yOf(pts[reg.l].hf));
+            for (let i = reg.l; i <= reg.r; i++) ctx.lineTo(xOf(pts[i].T), yOf(pts[i].hf));
+            ctx.closePath(); ctx.fill();
+          });
+          // Cold crystallization region
+          if (st.ccRegion) {
+            const reg = st.ccRegion;
+            ctx.fillStyle = '#facc1536';
+            ctx.beginPath();
+            ctx.moveTo(xOf(pts[reg.l].T), yOf(pts[reg.l].hf));
+            for (let i = reg.l; i <= reg.r; i++) ctx.lineTo(xOf(pts[i].T), yOf(pts[i].hf));
+            ctx.closePath(); ctx.fill();
+          }
+        }
+
+        // Main thermogram line
+        ctx.strokeStyle = s.color; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        pts.forEach((p, i) => { i === 0 ? ctx.moveTo(xOf(p.T), yOf(p.hf)) : ctx.lineTo(xOf(p.T), yOf(p.hf)); });
+        ctx.stroke();
+
+        // Peak markers
+        if (showMarkers && st) {
+          ctx.font = '700 10.5px ui-monospace, monospace'; ctx.textAlign = 'center';
+          st.meltRegions.forEach((reg, idx) => {
+            const pkPt = pts.find(p => Math.abs(p.T - reg.T) < 1.1) || pts[reg.l];
+            const px = xOf(reg.T), py = yOf(pkPt.hf);
+            ctx.fillStyle = s.color;
+            ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillText(`Tm${idx + 1} ${reg.T.toFixed(1)}°C`, px, endoDown ? Math.min(pad.t + ph - 6, py + 15) : Math.max(pad.t + 14, py - 9));
+          });
+          if (st.Tcc != null) {
+            const pkPt = pts.find(p => Math.abs(p.T - st.Tcc) < 1.1) || pts[0];
+            const px = xOf(st.Tcc), py = yOf(pkPt.hf);
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillText(`Tcc ${st.Tcc.toFixed(1)}°C`, px, endoDown ? Math.max(pad.t + 14, py - 9) : Math.min(pad.t + ph - 6, py + 15));
+          }
+        }
+      });
+
+      // Top legend
+      let lx = pad.l + 8;
+      ctx.font = '700 11px -apple-system, sans-serif'; ctx.textAlign = 'left';
+      samples.forEach(s => {
+        ctx.fillStyle = s.color; ctx.fillRect(lx, 11, 12, 10);
+        ctx.fillStyle = textC;
+        const lbl = s.name.length > 30 ? s.name.slice(0, 28) + '…' : s.name;
+        ctx.fillText(lbl, lx + 16, 20);
+        lx += ctx.measureText(lbl).width + 32;
+      });
+
+      if (hoverX != null && hoverX >= pad.l && hoverX <= pad.l + pw) {
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(hoverX, pad.t); ctx.lineTo(hoverX, pad.t + ph); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    canvas.addEventListener('mousemove', e => {
+      if (!plotMeta || !samples.length) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      drawPlot(mx);
+      const { pad, pw, minT, maxT } = plotMeta;
+      if (mx < pad.l || mx > pad.l + pw) return;
+      const T = minT + ((mx - pad.l) / pw) * (maxT - minT);
+      const parts = [`<strong>T = ${T.toFixed(1)} °C</strong>`];
+      samples.forEach(s => {
+        let best = s.points[0], bd = Infinity;
+        for (const p of s.points) { const d = Math.abs(p.T - T); if (d < bd) { bd = d; best = p; } }
+        parts.push(`<span style="color:${s.color};">${s.name}: ${best.hf.toFixed(3)} W/g</span>`);
+      });
+      document.getElementById('hoverReadout').innerHTML = parts.join(' &nbsp;|&nbsp; ');
+    });
+    canvas.addEventListener('mouseleave', () => drawPlot(null));
+
+    // =========================================================================
+    // 6. SAMPLE LIST, TABLE & FIRST-TIME STUDENT INTERPRETATION ASSISTANT
+    // =========================================================================
+    function renderSampleList() {
+      document.getElementById('sampleCount').textContent = samples.length;
+      document.getElementById('sampleList').innerHTML = samples.map(s => `
+        <div class="sample-item">
+          <div class="sample-meta"><span class="swatch" style="background:${s.color}"></span><span class="sample-name" title="${s.name}">${s.name}</span></div>
+          <button class="mini-btn" onclick="removeSample('${s.id}')">✕</button>
+        </div>
+      `).join('');
+    }
+    window.removeSample = id => { samples = samples.filter(s => s.id !== id); recomputeAndRender(); };
+
+    function renderMetricsTable() {
+      document.getElementById('metricsBody').innerHTML = samples.map(s => {
+        const st = s.stats;
+        return `
+          <tr>
+            <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${s.color};margin-right:6px;"></span>${s.name}</td>
+            <td>${st.Tg != null ? st.Tg.toFixed(1) + ' °C' : '—'}</td>
+            <td style="color:#fde68a;">${st.Tcc != null ? st.Tcc.toFixed(1) + ' °C' : '—'}</td>
+            <td>${st.dHcc > 0 ? st.dHcc.toFixed(1) : '—'}</td>
+            <td style="color:#7dd3fc;font-weight:800;">${st.Tm1 != null ? st.Tm1.toFixed(1) + ' °C' : '—'}</td>
+            <td style="color:#f9a8d4;font-weight:800;">${st.Tm2 != null ? st.Tm2.toFixed(1) + ' °C' : '—'}</td>
+            <td>${st.totalDHm.toFixed(1)} J/g</td>
+            <td style="color:#34d399;font-weight:800;">${st.Xc.toFixed(1)}%</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderStudentInsights() {
+      const grid = document.getElementById('insightsGrid');
+      const draftEl = document.getElementById('draftText');
+      if (!samples.length) { grid.innerHTML = ''; draftEl.textContent = I18N[lang].noData; return; }
+
+      const tr = lang === 'tr';
+      const s0 = samples[0], st0 = s0.stats;
+      const cards = [];
+
+      // 1. Always teach Endo/Exo convention + melting interpretation
+      cards.push({
+        cls: '',
+        h: tr ? '1. Erime Pikleri & Endo/Exo Yönü' : '1. Melting Peaks & Endo/Exo Convention',
+        p: tr
+          ? `Şu an "${endoDown ? 'Endo ↓ / Exo ↑' : 'Endo ↑ / Exo ↓'}" seçili. ${st0.Tm2 != null ? `İki ayrı erime piki (Tm1 = ${st0.Tm1.toFixed(1)} °C ve Tm2 = ${st0.Tm2.toFixed(1)} °C) görülmesi, harmanın iki ayrı yarı-kristal polimer fazı içerdiğini (ör. PP + PA6) gösterir.` : `Ana erime piki Tm = ${st0.Tm1 != null ? st0.Tm1.toFixed(1) + ' °C' : 'tespit edilmedi'} civarındadır.`} Grafiğinize her zaman yön okunu ekleyin!`
+          : `Currently using "${endoDown ? 'Endo ↓ / Exo ↑' : 'Endo ↑ / Exo ↓'}". ${st0.Tm2 != null ? `Two distinct melting endotherms (Tm1 = ${st0.Tm1.toFixed(1)} °C & Tm2 = ${st0.Tm2.toFixed(1)} °C) confirm two separate semicrystalline phases (e.g., PP + PA6 blend).` : `Primary melting peak appears at Tm = ${st0.Tm1 != null ? st0.Tm1.toFixed(1) + ' °C' : 'not detected'}.`} Always display the Endo/Exo arrow on your plot!`
+      });
+
+      // 2. Cold Crystallization OR Blend Compatibility insight
+      if (st0.Tcc != null) {
+        cards.push({
+          cls: 'warn',
+          h: tr ? `2. Soğuk Kristallenme (Tcc = ${st0.Tcc.toFixed(1)} °C) Nedir?` : `2. What Is Cold Crystallization (Tcc = ${st0.Tcc.toFixed(1)} °C)?`,
+          p: tr
+            ? `Erime öncesi ekzotermik bir pik (ΔHcc = ${st0.dHcc.toFixed(1)} J/g) tespit edildi! Bu, numunenin hızlı soğutulduğunu ve Tg üstünde hareketlenen amorf zincirlerin erimeden önce kristal düzenine geçtiğini gösterir. Başlangıç kristalliği Xc hesabında ΔHcc, ΔHm'den otomatik çıkarıldı.`
+            : `An exothermic peak before melting (ΔHcc = ${st0.dHcc.toFixed(1)} J/g) was detected! This means the sample was quenched rapidly; above Tg, amorphous chains gain mobility and crystallize before melting. ΔHcc is automatically subtracted from ΔHm to compute true initial crystallinity Xc.`
+        });
+      } else if (samples.length >= 2) {
+        const s1 = samples[samples.length - 1], st1 = s1.stats;
+        const dTm1 = (st1.Tm1 - st0.Tm1).toFixed(1);
+        const dXc = (st1.Xc - st0.Xc).toFixed(1);
+        cards.push({
+          cls: 'good',
+          h: tr ? '2. Çoklu Numune & Kristallik Karşılaştırması' : '2. Multi-Sample & Crystallinity Comparison',
+          p: tr
+            ? `"${s1.name}" numunesinde Tm1 ${Number(dTm1) >= 0 ? '+' : ''}${dTm1} °C kaydı ve görünür kristallik (Xc) ${st0.Xc.toFixed(1)}%'den ${st1.Xc.toFixed(1)}%'ye (${Number(dXc) >= 0 ? '+' : ''}${dXc} puan) değişti. Kristallik artışı genellikle çekirdeklenme (nucleation) etkisine ve artan elastisite modülüne işaret eder.`
+            : `In "${s1.name}", Tm1 shifted by ${Number(dTm1) >= 0 ? '+' : ''}${dTm1} °C and apparent crystallinity (Xc) changed from ${st0.Xc.toFixed(1)}% to ${st1.Xc.toFixed(1)}% (${Number(dXc) >= 0 ? '+' : ''}${dXc} pts). Higher Xc typically signals heterogeneous nucleation and increased stiffness.`
+        });
+      }
+
+      // 3. Crystallinity formula explanation
+      cards.push({
+        cls: 'good',
+        h: tr ? `3. % Kristallik Hesabı (Xc = ${st0.Xc.toFixed(1)}%)` : `3. Percent Crystallinity Calculation (Xc = ${st0.Xc.toFixed(1)}%)`,
+        p: tr
+          ? `Xc = [(ΔHm − |ΔHcc|) / (w_p × ΔHm°)] × 100 formülüyle β = ${heatingRate} °C/dk, ΔHm° = ${dhm0} J/g ve polimer oranı w_p = ${wp.toFixed(2)} kullanılarak hesaplandı. Fiber takviyeli kompozitlerde w_p değerini (ör. %30 fiber için 0.70) soldan güncellemeyi unutmayın!`
+          : `Computed via Xc = [(ΔHm − |ΔHcc|) / (w_p × ΔHm°)] × 100 using β = ${heatingRate} °C/min, ΔHm° = ${dhm0} J/g, and polymer weight fraction w_p = ${wp.toFixed(2)}. For fiber-reinforced composites, set w_p (e.g., 0.70 for 30 wt% fiber) in the sidebar!`
+      });
+
+      // 4. First-time heating history reminder
+      cards.push({
+        cls: '',
+        h: tr ? '4. Akademik İpucu: 1. Isıtma vs. 2. Isıtma' : '4. Academic Tip: 1st Heating vs. 2nd Heating',
+        p: tr
+          ? '1. ısıtma eğrisi enjeksiyon/ekstrüzyon işlem geçmişini (kalıntı gerilme ve soğuma hızını) yansıtır. Malzemenin gerçek içsel kristal davranışını kıyaslamak için makalelerde genellikle 2. ısıtma (2nd heating) eğrisi raporlanır.'
+          : 'The 1st heating scan reflects thermal/processing history (molding cooling rate, internal stresses). To compare intrinsic polymer crystallization in papers, always report the 2nd heating scan after controlled cooling.'
+      });
+
+      grid.innerHTML = cards.map(c => `<div class="insight-box ${c.cls}"><h4>${c.h}</h4><p>${c.p}</p></div>`).join('');
+
+      // Draft lab report paragraph
+      draftEl.textContent = tr
+        ? `Diferansiyel taramalı kalorimetri (DSC) analizi (${heatingRate} °C/dk ısıtma hızında) sonucunda "${s0.name}" numunesinde ${st0.Tg != null ? `camsı geçiş sıcaklığı Tg = ${st0.Tg.toFixed(1)} °C, ` : ''}${st0.Tcc != null ? `soğuk kristallenme piki Tcc = ${st0.Tcc.toFixed(1)} °C (ΔHcc = ${st0.dHcc.toFixed(1)} J/g), ` : ''}erime sıcaklığı Tm1 = ${st0.Tm1?.toFixed(1) ?? '—'} °C${st0.Tm2 != null ? ` ve ikincil faz erimesi Tm2 = ${st0.Tm2.toFixed(1)} °C` : ''} olarak ölçülmüştür. Toplam erime entalpisi ΔHm = ${st0.totalDHm.toFixed(1)} J/g olup, ΔHm° = ${dhm0} J/g (w_p = ${wp.toFixed(2)}) referansıyla kristallik derecesi Xc = %${st0.Xc.toFixed(1)} olarak hesaplanmıştır.`
+        : `Differential scanning calorimetry (DSC, β = ${heatingRate} °C/min) of "${s0.name}" revealed ${st0.Tg != null ? `a glass transition at Tg = ${st0.Tg.toFixed(1)} °C, ` : ''}${st0.Tcc != null ? `a cold crystallization exotherm at Tcc = ${st0.Tcc.toFixed(1)} °C (ΔHcc = ${st0.dHcc.toFixed(1)} J/g), ` : ''}and a primary melting endotherm at Tm1 = ${st0.Tm1?.toFixed(1) ?? '—'} °C${st0.Tm2 != null ? ` alongside a secondary phase melting peak at Tm2 = ${st0.Tm2.toFixed(1)} °C` : ''}. Integrating the melting enthalpy yielded ΔHm = ${st0.totalDHm.toFixed(1)} J/g, corresponding to a crystallinity degree of Xc = ${st0.Xc.toFixed(1)}% (referenced to ΔHm° = ${dhm0} J/g, w_p = ${wp.toFixed(2)}).`;
+    }
+
+    // =========================================================================
+    // 7. EVENT WIRING & LANGUAGE SYNC
+    // =========================================================================
+    function handleFiles(fileList) {
+      Array.from(fileList).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const parsed = parseDSCText(ev.target.result, file.name.replace(/\.[^.]+$/, ''));
+          if (!parsed) { alert(`Could not parse numeric Temperature & Heat Flow columns in "${file.name}".`); return; }
+          samples.push({ id: 'u_' + Math.random().toString(36).slice(2, 8), name: parsed.name, color: COLORS[samples.length % COLORS.length], rawPoints: parsed.pts });
+          recomputeAndRender();
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    const dz = document.getElementById('dropzone'), fi = document.getElementById('fileInput');
+    dz.addEventListener('click', () => fi.click());
+    fi.addEventListener('change', e => handleFiles(e.target.files));
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('dragover'); handleFiles(e.dataTransfer.files); });
+
+    document.getElementById('demoBlendBtn').addEventListener('click', loadBlendDemo);
+    document.getElementById('demoPlaBtn').addEventListener('click', loadPlaDemo);
+    document.getElementById('clearAllBtn').addEventListener('click', () => { samples = []; recomputeAndRender(); });
+
+    document.getElementById('btnEndoDown').addEventListener('click', () => {
+      endoDown = true;
+      document.getElementById('btnEndoDown').classList.add('active');
+      document.getElementById('btnEndoUp').classList.remove('active');
+      recomputeAndRender();
+    });
+    document.getElementById('btnEndoUp').addEventListener('click', () => {
+      endoDown = false;
+      document.getElementById('btnEndoUp').classList.add('active');
+      document.getElementById('btnEndoDown').classList.remove('active');
+      recomputeAndRender();
+    });
+
+    document.getElementById('polymerSelect').addEventListener('change', e => {
+      dhm0 = parseFloat(e.target.value);
+      document.getElementById('dhm0Show').textContent = dhm0.toFixed(1) + ' J/g';
+      recomputeAndRender();
+    });
+    document.getElementById('rateSlider').addEventListener('input', e => {
+      heatingRate = Number(e.target.value);
+      document.getElementById('rateVal').textContent = `${heatingRate} °C/min`;
+      recomputeAndRender();
+    });
+    document.getElementById('wpSlider').addEventListener('input', e => {
+      wp = parseFloat(e.target.value);
+      document.getElementById('wpVal').textContent = wp.toFixed(2);
+      recomputeAndRender();
+    });
+    document.getElementById('smoothSlider').addEventListener('input', e => {
+      smoothWin = Number(e.target.value);
+      document.getElementById('smoothVal').textContent = smoothWin === 0 ? 'Off (0)' : `±${smoothWin} pts`;
+      recomputeAndRender();
+    });
+    ['chkShade', 'chkMarkers'].forEach(id => document.getElementById(id).addEventListener('change', () => drawPlot(null)));
+
+    document.getElementById('themeBtn').addEventListener('click', () => { paperWhite = !paperWhite; syncLang(); drawPlot(null); });
+    document.getElementById('exportPngBtn').addEventListener('click', () => {
+      drawPlot(null);
+      const a = document.createElement('a'); a.download = `dsc-insight-plot-${Date.now()}.png`;
+      a.href = canvas.toDataURL('image/png'); a.click();
+    });
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      if (!samples.length) return;
+      const rows = ['Sample,Tg_C,Tcc_C,dHcc_Jg,Tm1_C,Tm2_C,Total_dHm_Jg,Xc_Percent'];
+      samples.forEach(s => {
+        const st = s.stats;
+        rows.push(`"${s.name}",${st.Tg?.toFixed(2) ?? ''},${st.Tcc?.toFixed(2) ?? ''},${st.dHcc.toFixed(2)},${st.Tm1?.toFixed(2) ?? ''},${st.Tm2?.toFixed(2) ?? ''},${st.totalDHm.toFixed(2)},${st.Xc.toFixed(2)}`);
+      });
+      const a = document.createElement('a'); a.download = `dsc-insight-summary-${Date.now()}.csv`;
+      a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' })); a.click();
+    });
+    document.getElementById('copyDraftBtn').addEventListener('click', e => {
+      navigator.clipboard?.writeText(document.getElementById('draftText').textContent);
+      e.target.textContent = I18N[lang].copied;
+      setTimeout(() => { e.target.textContent = I18N[lang].copyBtn; }, 1600);
+    });
+    document.getElementById('langBtn').addEventListener('click', () => { lang = lang === 'en' ? 'tr' : 'en'; syncLang(); renderStudentInsights(); });
+
+    function syncLang() {
+      const t = I18N[lang];
+      document.documentElement.lang = lang;
+      document.getElementById('uiTitle').textContent = t.title;
+      document.getElementById('uiSub').textContent = t.sub;
+      document.getElementById('themeBtn').textContent = paperWhite ? t.paperOn : t.paperOff;
+      document.getElementById('themeBtn').classList.toggle('active', paperWhite);
+      document.getElementById('exportPngBtn').textContent = t.expPng;
+      document.getElementById('exportCsvBtn').textContent = t.expCsv;
+      document.getElementById('langBtn').textContent = t.langBtn;
+      document.getElementById('uiUploadHdr').textContent = t.uploadHdr;
+      document.getElementById('uiDropMain').textContent = t.dropMain;
+      document.getElementById('uiDropSub').textContent = t.dropSub;
+      document.getElementById('demoBlendBtn').textContent = t.demoBlend;
+      document.getElementById('demoPlaBtn').textContent = t.demoPla;
+      document.getElementById('clearAllBtn').textContent = t.clearAll;
+      document.getElementById('uiSamplesHdr').textContent = t.samplesHdr;
+      document.getElementById('uiSettingsHdr').textContent = t.settingsHdr;
+      document.getElementById('lblConv').textContent = t.lblConv;
+      document.getElementById('lblPoly').textContent = t.lblPoly;
+      document.getElementById('lblRate').textContent = t.lblRate;
+      document.getElementById('lblWp').textContent = t.lblWp;
+      document.getElementById('lblShade').textContent = t.lblShade;
+      document.getElementById('lblMark').textContent = t.lblMark;
+      document.getElementById('lblSmooth').textContent = t.lblSmooth;
+      document.getElementById('uiPlotHdr').textContent = t.plotHdr;
+      document.getElementById('uiPlotTip').textContent = t.plotTip;
+      document.getElementById('uiTableHdr').textContent = t.tableHdr;
+      document.getElementById('thSample').textContent = t.thSample;
+      document.getElementById('uiInterpHdr').textContent = t.interpHdr;
+      document.getElementById('uiDraftTitle').textContent = t.draftTitle;
+      document.getElementById('copyDraftBtn').textContent = t.copyBtn;
+      document.getElementById('hoverReadout').textContent = t.hoverInit;
+    }
+
+    window.addEventListener('resize', () => drawPlot(null));
+    syncLang();
+    loadBlendDemo();
+  </script>
+</body>
+</html>
