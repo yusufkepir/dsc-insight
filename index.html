@@ -309,11 +309,13 @@
             </div>
             <div class="draft-text" id="draftText"></div>
           </div>
+          <div id="aiAssistantHost"></div>
         </div>
       </div>
     </div>
   </div>
 
+  <script src="./js/ai-assistant.js"></script>
   <script>
     // =========================================================================
     // 1. BILINGUAL DICTIONARY (DEFAULT: ENGLISH, INSTANT TR/EN)
@@ -937,6 +939,24 @@
           : 'When multi-cycle Mettler/TA files are loaded, DSC-Insight automatically separates segments and defaults to the 2nd Heating scan (Segment 3). Switch segments in the sidebar to inspect 1st Heating or Cooling (Tc).'
       });
 
+      // Anomaly & Cross-characterization diagnostics
+      if (st0.Xc1 > 92 || st0.XcTotal > 92) {
+        cards.push({
+          cls: 'warn',
+          h: tr ? '⚠️ Kalite Kontrol: Çok Yüksek Xc (>%92)' : '⚠️ Sanity Check: Unusually High Xc (>92%)',
+          p: tr
+            ? 'Hesaplanan kristallik çok yüksek çıktı. Lütfen soldan ısıtma hızının (β, °C/dk), ağırlık kesrinin (w₁/w₂) ve yüklenen sütunun normalize (mW/mg = W/g) olduğundan emin olun.'
+            : 'Calculated crystallinity is unusually high. Please verify heating rate (β, °C/min), polymer weight fractions (w₁/w₂), and that your heat flow column is mass-normalized (W/g = mW/mg).'
+        });
+      }
+      cards.push({
+        cls: '',
+        h: tr ? '🔬 Çapraz Karakterizasyon Önerisi (DMA & FTIR)' : '🔬 Cross-Characterization Next Step (DMA & FTIR)',
+        p: tr
+          ? 'DSC\'deki kristallik (Xc) ve Tm kaymalarını mekanik davranışla ilişkilendirmek için DMA-Insight\'ta E\' modülü ve Tg kaymasına, FTIR-Insight\'ta ise kristal/izotaktiklik bantlarına (ör. PP 998/973 cm⁻¹) bakın.'
+          : 'Correlate your DSC crystallinity (Xc) and Tm shifts with storage modulus (E\') & Tg in DMA-Insight, and verify crystalline/isotacticity bands (e.g., PP 998/973 cm⁻¹) in FTIR-Insight.'
+      });
+
       grid.innerHTML = cards.map(c => `<div class="insight-box ${c.cls}"><h4>${c.h}</h4><p>${c.p}</p></div>`).join('');
 
       draftEl.textContent = isBlend
@@ -1037,7 +1057,17 @@
       e.target.textContent = I18N[lang].copied;
       setTimeout(() => { e.target.textContent = I18N[lang].copyBtn; }, 1600);
     });
-    document.getElementById('langBtn').addEventListener('click', () => { lang = lang === 'en' ? 'tr' : 'en'; syncLang(); renderMetricsTable(); renderStudentInsights(); });
+    document.getElementById('langBtn').addEventListener('click', () => { lang = lang === 'en' ? 'tr' : 'en'; syncLang(); renderMetricsTable(); renderStudentInsights(); aiWidget.sync(); });
+
+    const aiWidget = window.mountScientificAI('aiAssistantHost', () => lang, (customQ) => {
+      const rows = samples.map(s => {
+        const st = s.stats;
+        return isBlend
+          ? `- ${s.name}: Phase1(${name1}, w1=${w1}, dHm1°=${dhm1_0}): Tm1=${st.Tm1?.toFixed(1)}°C, dHm1=${st.dHm1.toFixed(1)} J/g, Xc1=${st.Xc1.toFixed(1)}% | Phase2(${name2}, w2=${w2}, dHm2°=${dhm2_0}): Tm2=${st.Tm2?.toFixed(1)}°C, dHm2=${st.dHm2.toFixed(1)} J/g, Xc2=${st.Xc2.toFixed(1)}% | Total Xc=${st.XcTotal.toFixed(1)}%`
+          : `- ${s.name} (${name1}, w1=${w1}, dHm°=${dhm1_0}): Tg=${st.Tg?.toFixed(1) ?? 'N/A'}°C, Tcc=${st.Tcc?.toFixed(1) ?? 'N/A'}°C (dHcc=${st.dHcc.toFixed(1)} J/g), Tm=${st.Tm1?.toFixed(1)}°C, dHm=${st.dHm1.toFixed(1)} J/g, Xc=${st.Xc1.toFixed(1)}%`;
+      }).join('\n');
+      return `Analyze the following experimental Differential Scanning Calorimetry (DSC, β=${heatingRate}°C/min, mode=${isBlend ? '2-Phase Blend' : 'Single Polymer'}) results in ${lang === 'tr' ? 'Turkish' : 'English'}:\n\n${rows}\n\nTasks:\n1. Interpret melting temperatures (Tm), enthalpies (ΔHm), and crystallinity (Xc) changes.\n2. Discuss heterogeneous nucleation, crystal perfection, or blend compatibilization effects.\n3. Highlight any thermal-history or baseline caveats a student should verify.\n4. Draft a concise academic Results & Discussion paragraph.${customQ ? '\n\nSpecific user question: ' + customQ : ''}`;
+    });
 
     function syncLang() {
       const t = I18N[lang];
